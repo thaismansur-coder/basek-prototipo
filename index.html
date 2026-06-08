@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Basek — Protótipo de Operação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  :root{
+    --navy:#0C1A2B; --night:#13263B; --pico:#2E72BE; --gold:#CDA24E;
+    --pearl:#F4F7FB; --mist:#8A97A6;
+    --night-2:#16304a; --line:#22405f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--navy);color:var(--pearl);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .font-jost{font-family:'Jost',sans-serif}
+  .font-mont{font-family:'Montserrat',sans-serif}
+  .label{font-family:'Montserrat',sans-serif;text-transform:uppercase;letter-spacing:.12em;font-size:11px;color:var(--mist);font-weight:600}
+  .card{background:var(--night);border:1px solid var(--line);border-radius:16px}
+  .card-2{background:var(--night-2);border:1px solid var(--line);border-radius:12px}
+  .btn{font-family:'Montserrat',sans-serif;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:600;border-radius:10px;padding:10px 18px;cursor:pointer;border:1px solid transparent;transition:.15s;display:inline-flex;align-items:center;gap:8px}
+  .btn-gold{background:var(--gold);color:#1a1305}
+  .btn-gold:hover{filter:brightness(1.08)}
+  .btn-blue{background:var(--pico);color:#fff}
+  .btn-blue:hover{filter:brightness(1.1)}
+  .btn-ghost{background:transparent;color:var(--pearl);border-color:var(--line)}
+  .btn-ghost:hover{border-color:var(--pico);color:#fff}
+  input,textarea,select{font-family:'Inter',sans-serif;background:var(--navy);border:1px solid var(--line);color:var(--pearl);border-radius:10px;padding:10px 12px;width:100%;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--pico)}
+  input::placeholder,textarea::placeholder{color:var(--mist)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  ::-webkit-scrollbar-track{background:transparent}
+  .pill{font-family:'Montserrat',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;display:inline-flex;align-items:center;gap:5px}
+  a{color:inherit;text-decoration:none}
+  .hoverline:hover{background:var(--night-2)}
+  .fade{animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .spin{animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, createContext, useContext } = React;
+
+/* ============================== PALETA / PILARES ============================== */
+const C = { navy:'#0C1A2B', night:'#13263B', pico:'#2E72BE', gold:'#CDA24E', pearl:'#F4F7FB', mist:'#8A97A6', night2:'#16304a', line:'#22405f' };
+
+const PILARES = {
+  B: { nome:'Bastidor',  cor:'#E0719B', obj:'Conexão',    metrica:'Comentários e DMs' },
+  A: { nome:'Alcance',   cor:'#2E72BE', obj:'Crescimento', metrica:'Salvamentos e compart.' },
+  S: { nome:'Sedução',   cor:'#9B6FE0', obj:'Autoridade',  metrica:'Salvamentos e seguidores' },
+  E: { nome:'Evidência', cor:'#CDA24E', obj:'Conversão',   metrica:'Cliques, DMs e vendas' },
+};
+
+function faixa(score){
+  if(score<=30) return {nome:'Perfil crítico', cor:'#E0556B'};
+  if(score<=55) return {nome:'Perfil em desenvolvimento', cor:'#E08A4E'};
+  if(score<=75) return {nome:'Perfil intermediário', cor:'#D6C24E'};
+  if(score<=90) return {nome:'Perfil avançado', cor:'#2E72BE'};
+  return {nome:'Alta performance', cor:'#CDA24E'};
+}
+const MODULOS = [
+  {key:'vitrine', nome:'Vitrine', peso:30},
+  {key:'base', nome:'Método BASE', peso:30},
+  {key:'key', nome:'Key (stories)', peso:20},
+  {key:'bussola', nome:'Bússola (métricas)', peso:15},
+  {key:'radar', nome:'Radar (tendências)', peso:5},
+];
+
+/* ============================== DADOS MOCKADOS ============================== */
+const idsExemplo = (negocio, nicho) => ({
+  produto:{
+    'Nome e o que vende': negocio+' — '+nicho,
+    'Ticket médio': 'R$ 2.400',
+    'Modelo de venda': 'Consultivo',
+    'Estágio atual': 'Crescendo',
+    'Vida ANTES': 'Cliente perdido, tentando de tudo sem método e sem resultado consistente.',
+    'Vida DEPOIS': 'Rotina clara, resultado previsível e confiança para escalar.',
+    'Tempo da transformação': '90 dias',
+    'Diferencial': 'Acompanhamento próximo + método proprietário documentado.',
+    'Argumento que mais converte': '"Você não precisa de mais informação, precisa de um plano que cabe na sua rotina."',
+    'Objeções': ['"Será que funciona pra mim?"','"Não tenho tempo agora"','"Está caro"'],
+    'Provas sociais': '120+ clientes atendidos, 38 cases documentados.',
+  },
+  consumidor:{
+    'Quem é (3 linhas)': 'Profissional 28–42 anos, ambiciosa, sente que trabalha muito e evolui pouco. Consome conteúdo no intervalo do trabalho.',
+    'Dor principal (palavras dela)': '"Eu me esforço demais e não saio do lugar."',
+    'O que já tentou': 'Cursos avulsos, dicas soltas do Instagram, tentar sozinha.',
+    'Desejo principal': 'Ter um caminho claro e parar de se sentir perdida.',
+    'Objeção principal': 'Medo de investir e não conseguir aplicar.',
+    'O que salva': 'Posts práticos com passo a passo aplicável.',
+    'O que compartilha': 'Frases que traduzem o que ela sente mas não sabe dizer.',
+    'Tom que conecta': 'Direto e acolhedor.',
+  },
+  comunicador:{
+    'Voz (3 adjetivos)': 'Direto, próximo, provocador na medida.',
+    'Formalidade': 'Informal, com humor leve.',
+    'Como ensina': 'Histórias reais + 1 dado de apoio.',
+    'Ritmo': 'Frases curtas e impactantes.',
+    'Crença central (mantra)': '"Clareza vale mais que esforço."',
+    'O que critica': 'Gurus que vendem fórmula mágica sem entrega.',
+    'O que NUNCA faria': 'Prometer resultado irreal ou copiar trend gringa sem adaptar.',
+    'História de origem': 'Começou travada na própria carreira, criou o método pra si e depois sistematizou.',
+  }
+});
+
+let _id=0; const uid=()=>'c'+(++_id);
+function mkCliente(nome, perfil, segmento, tipo, score, dias, nicho){
+  return { id:uid(), nome, perfil, segmento, tipo, score, ultimo: dias, nicho, ativo:true,
+           ids: idsExemplo(nome, nicho),
+           historico: gerarHistorico(score) };
+}
+function gerarHistorico(scoreAtual){
+  const arr=[]; let s=Math.max(18, scoreAtual-22);
+  const datas=['10/03','24/03','07/04','21/04','05/05','19/05','02/06'];
+  for(let i=0;i<datas.length;i++){
+    s = i===datas.length-1 ? scoreAtual : Math.min(96, s + Math.round((Math.random()*10)-2));
+    arr.push({data:datas[i], score:s});
+  }
+  return arr;
+}
+const CLIENTES = [
+  mkCliente('Studio Lumi','@studiolumi.beauty','Beleza','Lojista',78,2,'estética avançada'),
+  mkCliente('Dra. Marina Costa','@dramarinacosta','Saúde','Prestador',64,5,'nutrição funcional'),
+  mkCliente('Forte Treinos','@fortetreinos','Fitness','Prestador',52,9,'consultoria fitness'),
+  mkCliente('Casa Verão','@casaverao.decor','Casa & Decor','Lojista',41,12,'decoração'),
+  mkCliente('Léo Advocacia','@leoadv.trabalhista','Jurídico','Prestador',88,1,'direito trabalhista'),
+  mkCliente('Bendito Café','@benditocafe','Alimentação','Lojista',69,4,'cafeteria'),
+  mkCliente('Mari Finanças','@marifinancas','Finanças','Criador',73,3,'educação financeira'),
+  mkCliente('Pet Aurora','@petaurora.shop','Pet','Lojista',29,18,'pet shop'),
+];
+
+const DIAG_RECENTES = [
+  {cliente:'Léo Advocacia', perfil:'@leoadv.trabalhista', score:88, delta:+4, data:'Hoje', op:'Thaís'},
+  {cliente:'Studio Lumi', perfil:'@studiolumi.beauty', score:78, delta:+6, data:'Hoje', op:'Rafa'},
+  {cliente:'Mari Finanças', perfil:'@marifinancas', score:73, delta:-2, data:'Ontem', op:'Thaís'},
+  {cliente:'Bendito Café', perfil:'@benditocafe', score:69, delta:+1, data:'Ontem', op:'Léo'},
+  {cliente:'Dra. Marina Costa', perfil:'@dramarinacosta', score:64, delta:+8, data:'2 dias', op:'Rafa'},
+];
+
+const POSTS_MOCK = (()=>{
+  const tipos=['carrossel','reels','foto','reels','carrossel','foto','reels','carrossel','foto','reels','carrossel','reels'];
+  const pilares=['A','A','B','E','S','A','B','A','','S','E','A'];
+  return tipos.map((t,i)=>({
+    id:i, tipo:t, pilar:pilares[i],
+    curtidas: 120+Math.round(Math.random()*900),
+    comentarios: 5+Math.round(Math.random()*80),
+    legenda:'Legenda do post '+(i+1)+' — exemplo de conteúdo do perfil.',
+  }));
+})();
+
+const RADAR_MOCK = [
+  { perfil:'@nutri.semneura', pais:'BR', curtidas:14200, comentarios:380, eng:'8.4%', pilar:'A',
+    estrutura:'Lista', duracao:'15–30s', abertura:'texto na tela', gancho:'"3 erros que sabotam sua dieta (o 2º é silencioso)"',
+    legendaTela:true, corte:'rápido', audio:'trending nacional', tom:'educativo', cta:'"Salva pra não esquecer"',
+    porque:'Formato de lista com promessa de erro evitável gera salvamento alto. Audiência BR responde a listas práticas com gancho de "erro".',
+    status:'consolidado', porqueBR:'Listas práticas com gancho de erro já são padrão consolidado no nicho de saúde no Brasil — ritmo rápido e linguagem direta.', risco:'Baixo. Cuidado só para não soar alarmista demais.', refBR:'@nutri.semneura (a própria)', adaptar:'—' },
+  { perfil:'@dr.healthhacks', pais:'US', curtidas:98000, comentarios:1200, eng:'11.2%', pilar:'S',
+    estrutura:'Talking head', duracao:'30–60s', abertura:'fala direta', gancho:'"Stop doing this if you want to lose weight"',
+    legendaTela:true, corte:'moderado', audio:'original', tom:'provocador', cta:'"Follow for more"',
+    porque:'Autoridade via afirmação contrária ao senso comum. Talking head com legenda funciona globalmente.',
+    status:'chegando', porqueBR:'O formato "pare de fazer isso" está chegando no BR, mas o tom seco americano precisa de mais calor e exemplo local.', risco:'Médio. "Stop doing this" traduzido literal soa robótico; CTA "follow for more" não converte no BR.', refBR:'@drarodrigo.endocrino (formato similar adaptado)', adaptar:'Trocar o tom seco por uma história curta de paciente; CTA para DM em vez de "follow".' },
+  { perfil:'@viva.leve', pais:'BR', curtidas:22500, comentarios:640, eng:'9.1%', pilar:'B',
+    estrutura:'Storytelling', duracao:'30–60s', abertura:'com ação', gancho:'"Faz 1 ano que eu chorava na cozinha tentando emagrecer"',
+    legendaTela:false, corte:'contínuo', audio:'voz over', tom:'emocional', cta:'"Comenta EU se já se sentiu assim"',
+    porque:'Vulnerabilidade real + CTA de comentário fácil. Bastidor emocional cria conexão e dispara comentários.',
+    status:'consolidado', porqueBR:'Storytelling emocional vulnerável é altíssima conexão com público BR — cultura mais afetiva e de partilha.', risco:'Baixo.', refBR:'@viva.leve (a própria)', adaptar:'—' },
+];
+
+/* ============================== ÍCONES (SVG inline) ============================== */
+const Ico = ({d, size=18, stroke=2, fill='none'}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+);
+const I = {
+  dash:<Ico d={<><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></>}/>,
+  users:<Ico d={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>}/>,
+  plus:<Ico d={<><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>}/>,
+  history:<Ico d={<><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></>}/>,
+  search:<Ico d={<><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>}/>,
+  bolt:<Ico d={<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>}/>,
+  chart:<Ico d={<><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></>}/>,
+  doc:<Ico d={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></>}/>,
+  radar:<Ico d={<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></>}/>,
+  arrowUp:<Ico size={14} d={<><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></>}/>,
+  arrowDown:<Ico size={14} d={<><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></>}/>,
+  check:<Ico size={14} d={<polyline points="20 6 9 17 4 12"/>}/>,
+  logout:<Ico d={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></>}/>,
+  edit:<Ico size={15} d={<><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></>}/>,
+  send:<Ico d={<><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>}/>,
+  back:<Ico d={<><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>}/>,
+  download:<Ico d={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>}/>,
+};
+
+/* ============================== COMPONENTES BASE ============================== */
+function PilarBadge({p, mini}){
+  if(!p) return <span className="pill" style={{background:'#3a2a2a',color:'#E08A8A'}}>⚠️ Sem pilar</span>;
+  const x=PILARES[p];
+  return <span className="pill" style={{background:x.cor+'22',color:x.cor,border:'1px solid '+x.cor+'55'}}>{p} · {mini?'':x.nome}{mini?x.nome:''}</span>;
+}
+function StatusBR({status}){
+  const m={consolidado:{t:'✅ Consolidado no BR',c:'#5BBF8A',bg:'#143226'},chegando:{t:'⚡ Chegando no BR',c:'#D6C24E',bg:'#322d14'},gringo:{t:'⚠️ Só gringo',c:'#E08A4E',bg:'#332414'}};
+  const x=m[status]||m.consolidado;
+  return <span className="pill" style={{background:x.bg,color:x.c}}>{x.t}</span>;
+}
+function Delta({v}){
+  if(v===0) return <span style={{color:C.mist,fontSize:13}}>—</span>;
+  const up=v>0;
+  return <span style={{color:up?'#5BBF8A':'#E0556B',fontSize:13,display:'inline-flex',alignItems:'center',gap:3,fontWeight:600}}>{up?I.arrowUp:I.arrowDown}{up?'+':''}{v}</span>;
+}
+function ScoreDonut({score, size=180}){
+  const f=faixa(score); const r=(size-26)/2; const cx=size/2, cy=size/2;
+  const circ=2*Math.PI*r; const off=circ*(1-score/100);
+  return (
+    <svg width={size} height={size}>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={C.line} strokeWidth="14"/>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={f.cor} strokeWidth="14" strokeLinecap="round"
+        strokeDasharray={circ} strokeDashoffset={off} transform={`rotate(-90 ${cx} ${cy})`} style={{transition:'stroke-dashoffset 1s ease'}}/>
+      <text x={cx} y={cy-2} textAnchor="middle" fontFamily="Jost" fontSize={size*0.3} fontWeight="700" fill={C.pearl}>{score}</text>
+      <text x={cx} y={cy+size*0.16} textAnchor="middle" fontFamily="Montserrat" fontSize="10" letterSpacing="1.5" fill={C.mist}>/ 100</text>
+    </svg>
+  );
+}
+function LineChart({data, w=520, h=170}){
+  const pad=28; const max=100, min=0;
+  const xs=(i)=>pad+ i*((w-pad*2)/(data.length-1));
+  const ys=(v)=>h-pad - ((v-min)/(max-min))*(h-pad*2);
+  const path=data.map((d,i)=>(i?'L':'M')+xs(i)+' '+ys(d.score)).join(' ');
+  const area=path+` L ${xs(data.length-1)} ${h-pad} L ${xs(0)} ${h-pad} Z`;
+  return (
+    <svg width={w} height={h} style={{maxWidth:'100%'}}>
+      {[0,25,50,75,100].map(g=>(<g key={g}><line x1={pad} x2={w-pad} y1={ys(g)} y2={ys(g)} stroke={C.line} strokeDasharray="3 4"/><text x={4} y={ys(g)+4} fontSize="9" fill={C.mist}>{g}</text></g>))}
+      <path d={area} fill={C.gold+'18'}/>
+      <path d={path} fill="none" stroke={C.gold} strokeWidth="2.5"/>
+      {data.map((d,i)=>(<g key={i}><circle cx={xs(i)} cy={ys(d.score)} r="4" fill={C.gold} stroke={C.navy} strokeWidth="2"/><text x={xs(i)} y={h-8} textAnchor="middle" fontSize="9" fill={C.mist}>{d.data}</text></g>))}
+    </svg>
+  );
+}
+function PieDist({atual, ideal, size=150}){
+  // atual/ideal: {B,A,S,E}
+  const keys=['B','A','S','E'];
+  function arcs(dist){
+    const total=keys.reduce((s,k)=>s+dist[k],0)||1; let acc=0; const cx=size/2,cy=size/2,r=size/2-6;
+    return keys.map(k=>{
+      const frac=dist[k]/total; const a0=acc*2*Math.PI-Math.PI/2; acc+=frac; const a1=acc*2*Math.PI-Math.PI/2;
+      const large=frac>0.5?1:0;
+      const x0=cx+r*Math.cos(a0),y0=cy+r*Math.sin(a0),x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+      return <path key={k} d={`M${cx} ${cy} L${x0} ${y0} A${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`} fill={PILARES[k].cor} stroke={C.night} strokeWidth="1.5"/>;
+    });
+  }
+  return (
+    <div style={{display:'flex',gap:18,alignItems:'center',flexWrap:'wrap'}}>
+      <div style={{textAlign:'center'}}><svg width={size} height={size}>{arcs(atual)}</svg><div className="label" style={{marginTop:6}}>Atual</div></div>
+      <div style={{textAlign:'center'}}><svg width={size} height={size}>{arcs(ideal)}</svg><div className="label" style={{marginTop:6}}>Ideal</div></div>
+      <div style={{display:'flex',flexDirection:'column',gap:6}}>
+        {keys.map(k=>(<div key={k} style={{display:'flex',alignItems:'center',gap:8,fontSize:13}}><span style={{width:12,height:12,borderRadius:3,background:PILARES[k].cor}}></span>{PILARES[k].nome}</div>))}
+      </div>
+    </div>
+  );
+}
+
+/* ====== placeholder de thumb de post ====== */
+function Thumb({i, h=110}){
+  const hue=(i*47)%360;
+  return <div style={{height:h,borderRadius:10,background:`linear-gradient(135deg,hsl(${hue} 30% 22%),hsl(${(hue+40)%360} 35% 14%))`,display:'flex',alignItems:'flex-end',padding:8}}>
+    <span style={{fontSize:10,color:'#ffffff99',fontFamily:'Montserrat'}}>POST {i+1}</span>
+  </div>;
+}
+
+/* CONTINUA NA PARTE 2 (telas + app) */
+</script>
+<script type="text/babel" data-presets="react" id="parte2">
+/* ============================== NAV / SHELL ============================== */
+const NAV = [
+  {key:'dashboard', nome:'Dashboard', ico:I.dash},
+  {key:'clientes', nome:'Clientes', ico:I.users},
+  {key:'novo-cliente', nome:'Novo cliente', ico:I.plus},
+  {key:'historico', nome:'Histórico', ico:I.history},
+];
+function Logo({size=22}){
+  return <div style={{display:'flex',alignItems:'center',gap:9}}>
+    <div style={{width:size+6,height:size+6,borderRadius:8,background:C.gold,display:'flex',alignItems:'center',justifyContent:'center',color:'#1a1305',fontFamily:'Jost',fontWeight:700,fontSize:size-4}}>B</div>
+    <div style={{fontFamily:'Jost',fontWeight:600,fontSize:size,letterSpacing:'.5px'}}>Basek</div>
+  </div>;
+}
+function Sidebar({route, go, onLogout}){
+  return (
+    <aside style={{width:230,minWidth:230,background:C.night,borderRight:'1px solid '+C.line,height:'100vh',position:'sticky',top:0,display:'flex',flexDirection:'column',padding:'22px 16px'}}>
+      <div style={{padding:'0 6px 8px'}}><Logo/></div>
+      <div className="label" style={{padding:'14px 8px 8px'}}>Operação</div>
+      <nav style={{display:'flex',flexDirection:'column',gap:4}}>
+        {NAV.map(n=>{
+          const on = route.name===n.key || (n.key==='clientes' && ['perfil','novo-diagnostico','resultado'].includes(route.name));
+          return <button key={n.key} onClick={()=>go(n.key)} className="hoverline" style={{display:'flex',alignItems:'center',gap:11,padding:'11px 12px',borderRadius:10,border:'none',cursor:'pointer',textAlign:'left',
+            background:on?C.night2:'transparent',color:on?C.pearl:C.mist,fontFamily:'Inter',fontSize:14,fontWeight:on?600:500,borderLeft:on?'2px solid '+C.gold:'2px solid transparent'}}>
+            <span style={{color:on?C.gold:C.mist,display:'flex'}}>{n.ico}</span>{n.nome}</button>;
+        })}
+      </nav>
+      <div style={{marginTop:'auto',padding:'0 4px'}}>
+        <div style={{fontStyle:'italic',color:C.mist,fontSize:12,lineHeight:1.5,padding:'14px 8px',borderTop:'1px solid '+C.line}}>"Conteúdo que conecta. Não conteúdo que enfeita."</div>
+        <button onClick={onLogout} className="btn btn-ghost" style={{width:'100%',justifyContent:'center'}}>{I.logout} Sair</button>
+      </div>
+    </aside>
+  );
+}
+function Topbar({titulo, sub, right}){
+  return <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',marginBottom:24,gap:16,flexWrap:'wrap'}}>
+    <div><div className="font-jost" style={{fontSize:26,fontWeight:600}}>{titulo}</div>{sub&&<div style={{color:C.mist,marginTop:4,fontSize:14}}>{sub}</div>}</div>
+    <div style={{display:'flex',gap:10}}>{right}</div>
+  </div>;
+}
+
+/* ============================== LOGIN ============================== */
+function Login({onLogin}){
+  const [email,setEmail]=useState('thais@basek.com.br'); const [senha,setSenha]=useState('••••••••');
+  return (
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+      <div className="card fade" style={{width:400,padding:'40px 36px'}}>
+        <div style={{display:'flex',justifyContent:'center',marginBottom:8}}><Logo size={30}/></div>
+        <div style={{textAlign:'center',color:C.mist,fontSize:13,marginBottom:28,fontStyle:'italic'}}>Painel interno de operação de conteúdo</div>
+        <div className="label" style={{marginBottom:6}}>E-mail</div>
+        <input value={email} onChange={e=>setEmail(e.target.value)} style={{marginBottom:16}}/>
+        <div className="label" style={{marginBottom:6}}>Senha</div>
+        <input type="password" value={senha} onChange={e=>setSenha(e.target.value)} style={{marginBottom:24}}/>
+        <button onClick={onLogin} className="btn btn-gold" style={{width:'100%',justifyContent:'center',padding:'13px'}}>Entrar</button>
+        <div style={{textAlign:'center',color:C.mist,fontSize:11,marginTop:18}}>Acesso restrito à equipe Basek · operadores criados no Supabase</div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== DASHBOARD ============================== */
+function KPI({titulo, valor, sub, cor=C.gold, ico}){
+  return <div className="card" style={{padding:'18px 20px',flex:1,minWidth:180}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><div className="label">{titulo}</div><span style={{color:cor}}>{ico}</span></div>
+    <div className="font-jost" style={{fontSize:34,fontWeight:700,marginTop:8,color:cor}}>{valor}</div>
+    {sub&&<div style={{color:C.mist,fontSize:12,marginTop:2}}>{sub}</div>}
+  </div>;
+}
+function Dashboard({go}){
+  const ativos=CLIENTES.filter(c=>c.ativo).length;
+  const semDiag=CLIENTES.filter(c=>c.ultimo>=7);
+  return (
+    <div className="fade">
+      <Topbar titulo="Dashboard" sub="Visão da operação · semana de 02–08 jun 2026"
+        right={<><button className="btn btn-ghost" onClick={()=>go('novo-cliente')}>{I.plus} Novo cliente</button><button className="btn btn-gold" onClick={()=>go('clientes')}>{I.users} Ver clientes</button></>}/>
+      <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:20}}>
+        <KPI titulo="Clientes ativos" valor={ativos} sub="carteira atual" cor={C.pico} ico={I.users}/>
+        <KPI titulo="Diagnósticos da semana" valor="12/54" sub="22% concluído" cor={C.gold} ico={I.bolt}/>
+        <KPI titulo="Score médio carteira" valor="62" sub="+3 vs. semana passada" cor="#5BBF8A" ico={I.chart}/>
+        <KPI titulo="Pendentes (7+ dias)" valor={semDiag.length} sub="precisam de diagnóstico" cor="#E08A4E" ico={I.history}/>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'1.1fr 1fr',gap:16}}>
+        <div className="card" style={{padding:20}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+            <div className="font-jost" style={{fontSize:17,fontWeight:600}}>Clientes sem diagnóstico esta semana</div>
+            <span className="pill" style={{background:'#332414',color:'#E08A4E'}}>{semDiag.length} pendentes</span>
+          </div>
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            {semDiag.map(c=>(
+              <div key={c.id} className="card-2" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 14px'}}>
+                <div><div style={{fontWeight:600,fontSize:14}}>{c.nome}</div><div style={{color:C.mist,fontSize:12}}>{c.perfil} · há {c.ultimo} dias</div></div>
+                <button className="btn btn-gold" style={{padding:'8px 14px'}} onClick={()=>go('novo-diagnostico',{id:c.id})}>{I.bolt} Diagnosticar</button>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="card" style={{padding:20}}>
+          <div className="font-jost" style={{fontSize:17,fontWeight:600,marginBottom:14}}>Últimos diagnósticos</div>
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            {DIAG_RECENTES.map((d,i)=>{const f=faixa(d.score);return(
+              <div key={i} className="hoverline" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 12px',borderRadius:10,cursor:'pointer'}} onClick={()=>go('resultado',{nome:d.cliente})}>
+                <div style={{display:'flex',alignItems:'center',gap:12}}>
+                  <div style={{width:38,height:38,borderRadius:9,background:f.cor+'22',color:f.cor,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Jost',fontWeight:700,fontSize:15}}>{d.score}</div>
+                  <div><div style={{fontWeight:600,fontSize:14}}>{d.cliente}</div><div style={{color:C.mist,fontSize:12}}>{d.perfil} · {d.op}</div></div>
+                </div>
+                <div style={{textAlign:'right'}}><Delta v={d.delta}/><div style={{color:C.mist,fontSize:11}}>{d.data}</div></div>
+              </div>
+            );})}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== LISTA DE CLIENTES ============================== */
+function Clientes({go}){
+  const [q,setQ]=useState(''); const [seg,setSeg]=useState(''); const [fx,setFx]=useState('');
+  const segmentos=[...new Set(CLIENTES.map(c=>c.segmento))];
+  let lista=CLIENTES.filter(c=>(c.nome+c.perfil).toLowerCase().includes(q.toLowerCase()));
+  if(seg) lista=lista.filter(c=>c.segmento===seg);
+  if(fx) lista=lista.filter(c=>{const f=faixa(c.score).nome;return f===fx;});
+  return (
+    <div className="fade">
+      <Topbar titulo="Clientes" sub={CLIENTES.length+' clientes na carteira'}
+        right={<button className="btn btn-gold" onClick={()=>go('novo-cliente')}>{I.plus} Novo cliente</button>}/>
+      <div className="card" style={{padding:14,marginBottom:16,display:'flex',gap:10,flexWrap:'wrap',alignItems:'center'}}>
+        <div style={{position:'relative',flex:1,minWidth:220}}>
+          <span style={{position:'absolute',left:12,top:11,color:C.mist}}>{I.search}</span>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar por nome ou @perfil" style={{paddingLeft:38}}/>
+        </div>
+        <select value={seg} onChange={e=>setSeg(e.target.value)} style={{width:180}}><option value="">Todos segmentos</option>{segmentos.map(s=><option key={s}>{s}</option>)}</select>
+        <select value={fx} onChange={e=>setFx(e.target.value)} style={{width:210}}><option value="">Todas as faixas</option>{['Perfil crítico','Perfil em desenvolvimento','Perfil intermediário','Perfil avançado','Alta performance'].map(s=><option key={s}>{s}</option>)}</select>
+      </div>
+      <div className="card" style={{overflow:'hidden'}}>
+        <div style={{display:'grid',gridTemplateColumns:'2fr 1.2fr 1fr 1fr 1.4fr',padding:'12px 18px',borderBottom:'1px solid '+C.line}} className="label">
+          <div>Cliente</div><div>Segmento</div><div>Tipo</div><div>Score</div><div>Ações</div>
+        </div>
+        {lista.map(c=>{const f=faixa(c.score);return(
+          <div key={c.id} style={{display:'grid',gridTemplateColumns:'2fr 1.2fr 1fr 1fr 1.4fr',padding:'12px 18px',borderBottom:'1px solid '+C.line,alignItems:'center'}} className="hoverline">
+            <div style={{display:'flex',alignItems:'center',gap:12}}>
+              <div style={{width:34,height:34,borderRadius:8,background:C.night2,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Jost',fontWeight:600}}>{c.nome[0]}</div>
+              <div><div style={{fontWeight:600,fontSize:14}}>{c.nome}</div><div style={{color:C.mist,fontSize:12}}>{c.perfil}</div></div>
+            </div>
+            <div style={{fontSize:13}}>{c.segmento}</div>
+            <div><span className="pill" style={{background:C.night2,color:C.mist}}>{c.tipo}</span></div>
+            <div style={{display:'flex',alignItems:'center',gap:8}}><span style={{fontFamily:'Jost',fontWeight:700,fontSize:18,color:f.cor}}>{c.score}</span><span style={{color:C.mist,fontSize:11}}>há {c.ultimo}d</span></div>
+            <div style={{display:'flex',gap:6}}>
+              <button className="btn btn-ghost" style={{padding:'7px 11px'}} onClick={()=>go('perfil',{id:c.id})}>Perfil</button>
+              <button className="btn btn-blue" style={{padding:'7px 11px'}} onClick={()=>go('novo-diagnostico',{id:c.id})}>{I.bolt}</button>
+            </div>
+          </div>
+        );})}
+        {lista.length===0&&<div style={{padding:30,textAlign:'center',color:C.mist}}>Nenhum cliente encontrado.</div>}
+      </div>
+    </div>
+  );
+}
+
+/* CONTINUA PARTE 3 */
+</script>
+<script type="text/babel" data-presets="react" id="parte3">
+/* ============================== NOVO CLIENTE (chat IA + IDs) ============================== */
+const PERGUNTAS = [
+  {bloco:'ID do Produto', q:'Qual é o nome do negócio e o que ele vende?'},
+  {bloco:'ID do Produto', q:'Qual é o resultado concreto que o cliente tem depois de contratar?'},
+  {bloco:'ID do Produto', q:'O que diferencia esse negócio dos concorrentes?'},
+  {bloco:'ID do Produto', q:'Qual argumento ou frase fecha mais vendas?'},
+  {bloco:'ID do Produto', q:'Quais são as 3 principais objeções antes da compra?'},
+  {bloco:'ID do Produto', q:'Tem algum depoimento marcante? Me conta nas palavras do cliente.'},
+  {bloco:'ID do Consumidor', q:'Descreva o cliente ideal como pessoa — não demograficamente.'},
+  {bloco:'ID do Consumidor', q:'Qual é a dor principal? Nas palavras que o próprio cliente usaria.'},
+  {bloco:'ID do Consumidor', q:'O que ele já tentou antes que não funcionou?'},
+  {bloco:'ID do Consumidor', q:'O que ele quer de verdade — o resultado dos sonhos?'},
+  {bloco:'ID do Consumidor', q:'O que o trava de comprar?'},
+  {bloco:'ID do Consumidor', q:'Que tipo de post ele salva, compartilha ou comenta?'},
+  {bloco:'ID do Comunicador', q:'Como você descreveria o jeito de falar desse perfil em 3 adjetivos?'},
+  {bloco:'ID do Comunicador', q:'Ele ensina com histórias ou com dados?'},
+  {bloco:'ID do Comunicador', q:'Tem alguma crença central que sempre defende?'},
+  {bloco:'ID do Comunicador', q:'O que critica abertamente no mercado?'},
+  {bloco:'ID do Comunicador', q:'Me manda 1 ou 2 legendas que considera ideais para esse perfil.'},
+];
+function NovoCliente({go}){
+  const [fase,setFase]=useState('chat'); // chat | revisao
+  const [msgs,setMsgs]=useState([{de:'ia',t:'Oi! Sou o assistente de onboarding da Basek. Vou te fazer algumas perguntas pra montar os 3 IDs estratégicos desse cliente. Bora começar?'},{de:'ia',bloco:PERGUNTAS[0].bloco,t:PERGUNTAS[0].q}]);
+  const [idx,setIdx]=useState(0); const [val,setVal]=useState(''); const [pensando,setPensando]=useState(false);
+  const fimRef=useRef(null);
+  useEffect(()=>{fimRef.current && fimRef.current.scrollIntoView({behavior:'smooth'});},[msgs,pensando]);
+  const enviar=()=>{
+    if(!val.trim()) return;
+    const novo=[...msgs,{de:'user',t:val}]; setMsgs(novo); setVal(''); setPensando(true);
+    setTimeout(()=>{
+      const prox=idx+1;
+      if(prox<PERGUNTAS.length){
+        setMsgs(m=>[...m,{de:'ia',bloco:PERGUNTAS[prox].bloco,t:PERGUNTAS[prox].q}]); setIdx(prox);
+      }else{
+        setMsgs(m=>[...m,{de:'ia',t:'Perfeito, tenho material suficiente dos 3 blocos. Vou processar e montar os 3 IDs agora. ✨'}]);
+        setTimeout(()=>setFase('revisao'),900);
+      }
+      setPensando(false);
+    },700);
+  };
+  const progresso=Math.round((idx/PERGUNTAS.length)*100);
+  if(fase==='revisao') return <RevisaoIDs go={go}/>;
+  return (
+    <div className="fade">
+      <Topbar titulo="Novo cliente · Onboarding com IA" sub="Etapa A — chat guiado para levantar os 3 IDs"
+        right={<button className="btn btn-ghost" onClick={()=>go('clientes')}>{I.back} Cancelar</button>}/>
+      <div className="card" style={{maxWidth:760,margin:'0 auto',overflow:'hidden'}}>
+        <div style={{padding:'12px 18px',borderBottom:'1px solid '+C.line,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <span className="label">{PERGUNTAS[Math.min(idx,PERGUNTAS.length-1)].bloco}</span>
+          <span style={{color:C.mist,fontSize:12}}>{Math.min(idx,PERGUNTAS.length)}/{PERGUNTAS.length} · {progresso}%</span>
+        </div>
+        <div style={{height:5,background:C.navy}}><div style={{height:5,width:progresso+'%',background:C.gold,transition:'.3s'}}></div></div>
+        <div style={{height:420,overflowY:'auto',padding:20,display:'flex',flexDirection:'column',gap:12}}>
+          {msgs.map((m,i)=>(
+            <div key={i} style={{alignSelf:m.de==='ia'?'flex-start':'flex-end',maxWidth:'78%'}}>
+              {m.bloco&&<div className="label" style={{marginBottom:4,marginLeft:4}}>{m.bloco}</div>}
+              <div style={{padding:'11px 15px',borderRadius:14,fontSize:14,lineHeight:1.45,
+                background:m.de==='ia'?C.night2:C.gold,color:m.de==='ia'?C.pearl:'#1a1305',
+                borderTopLeftRadius:m.de==='ia'?4:14,borderTopRightRadius:m.de==='ia'?14:4}}>{m.t}</div>
+            </div>
+          ))}
+          {pensando&&<div style={{alignSelf:'flex-start',color:C.mist,fontSize:13,padding:'4px 8px'}}>digitando…</div>}
+          <div ref={fimRef}/>
+        </div>
+        <div style={{padding:14,borderTop:'1px solid '+C.line,display:'flex',gap:10}}>
+          <textarea rows={1} value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviar();}}} placeholder="Responda aqui…" style={{resize:'none'}}/>
+          <button className="btn btn-gold" onClick={enviar}>{I.send}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---- Etapa B: revisão e edição manual dos IDs ---- */
+function CampoEditavel({label, valor, onChange}){
+  const isList=Array.isArray(valor);
+  return <div style={{marginBottom:16}}>
+    <div className="label" style={{marginBottom:6}}>{label}</div>
+    {isList ? (
+      <div style={{display:'flex',flexDirection:'column',gap:6}}>
+        {valor.map((v,i)=>(
+          <div key={i} style={{display:'flex',gap:6}}>
+            <input value={v} onChange={e=>{const n=[...valor];n[i]=e.target.value;onChange(n);}}/>
+            <button className="btn btn-ghost" style={{padding:'0 12px'}} onClick={()=>onChange(valor.filter((_,j)=>j!==i))}>✕</button>
+          </div>
+        ))}
+        <button className="btn btn-ghost" style={{alignSelf:'flex-start'}} onClick={()=>onChange([...valor,''])}>{I.plus} Adicionar item</button>
+      </div>
+    ) : (
+      <textarea rows={valor.length>70?3:1} value={valor} onChange={e=>onChange(e.target.value)} style={{resize:'vertical'}}/>
+    )}
+  </div>;
+}
+function RevisaoIDs({go}){
+  const [ids,setIds]=useState(idsExemplo('Novo Cliente','nicho do cliente'));
+  const [aba,setAba]=useState('produto');
+  const abas=[{k:'produto',n:'Produto'},{k:'consumidor',n:'Consumidor'},{k:'comunicador',n:'Comunicador'}];
+  const set=(campo,v)=>setIds(p=>({...p,[aba]:{...p[aba],[campo]:v}}));
+  return (
+    <div className="fade">
+      <Topbar titulo="Revisar os 3 IDs" sub="Etapa B — a IA preencheu. Ajuste o que precisar antes de salvar."
+        right={<><button className="btn btn-ghost" onClick={()=>go('clientes')}>Descartar</button><button className="btn btn-gold" onClick={()=>go('clientes')}>{I.check} Salvar cliente</button></>}/>
+      <div className="card" style={{maxWidth:820,margin:'0 auto',padding:24}}>
+        <div style={{display:'flex',gap:8,marginBottom:20,borderBottom:'1px solid '+C.line,paddingBottom:4}}>
+          {abas.map(a=>(<button key={a.k} onClick={()=>setAba(a.k)} className="btn" style={{background:aba===a.k?C.night2:'transparent',color:aba===a.k?C.gold:C.mist,borderBottom:aba===a.k?'2px solid '+C.gold:'2px solid transparent',borderRadius:0}}>ID do {a.n}</button>))}
+        </div>
+        <div className="fade">
+          {Object.entries(ids[aba]).map(([k,v])=>(<CampoEditavel key={k} label={k} valor={v} onChange={nv=>set(k,nv)}/>))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================== PERFIL DO CLIENTE ============================== */
+function IdCard({titulo, dados}){
+  const [aberto,setAberto]=useState(false);
+  const entries=Object.entries(dados);
+  return <div className="card" style={{padding:18}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',cursor:'pointer'}} onClick={()=>setAberto(a=>!a)}>
+      <div className="font-jost" style={{fontSize:16,fontWeight:600}}>{titulo}</div>
+      <span style={{color:C.gold,fontSize:13}}>{aberto?'fechar ▲':'expandir ▼'}</span>
+    </div>
+    <div style={{marginTop:aberto?14:0,maxHeight:aberto?2000:0,overflow:'hidden',transition:'.3s'}}>
+      {entries.map(([k,v])=>(
+        <div key={k} style={{marginBottom:12}}>
+          <div className="label" style={{marginBottom:3}}>{k}</div>
+          <div style={{fontSize:13,color:C.pearl,lineHeight:1.5}}>{Array.isArray(v)?v.join(' · '):v}</div>
+        </div>
+      ))}
+    </div>
+  </div>;
+}
+function PerfilCliente({route, go}){
+  const c=CLIENTES.find(x=>x.id===route.params.id)||CLIENTES[0];
+  const f=faixa(c.score);
+  return (
+    <div className="fade">
+      <Topbar titulo={c.nome} sub={c.perfil+' · '+c.segmento+' · '+c.tipo}
+        right={<><button className="btn btn-ghost" onClick={()=>go('clientes')}>{I.back} Voltar</button><button className="btn btn-gold" onClick={()=>go('novo-diagnostico',{id:c.id})}>{I.bolt} Novo diagnóstico</button></>}/>
+      <div style={{display:'grid',gridTemplateColumns:'320px 1fr',gap:16}}>
+        <div className="card" style={{padding:22,textAlign:'center'}}>
+          <div style={{width:72,height:72,borderRadius:16,background:C.night2,margin:'0 auto 12px',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'Jost',fontWeight:700,fontSize:30}}>{c.nome[0]}</div>
+          <div className="font-jost" style={{fontSize:18,fontWeight:600}}>{c.nome}</div>
+          <div style={{color:C.mist,fontSize:13,marginBottom:18}}>{c.perfil}</div>
+          <ScoreDonut score={c.score} size={150}/>
+          <div className="pill" style={{background:f.cor+'22',color:f.cor,marginTop:10}}>{f.nome}</div>
+          <div style={{color:C.mist,fontSize:12,marginTop:14}}>Último diagnóstico há {c.ultimo} dias</div>
+        </div>
+        <div className="card" style={{padding:22}}>
+          <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:8}}>Evolução da Pontuação Basek</div>
+          <LineChart data={c.historico}/>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:14,marginTop:16}}>
+        <IdCard titulo="ID do Produto" dados={c.ids.produto}/>
+        <IdCard titulo="ID do Consumidor" dados={c.ids.consumidor}/>
+        <IdCard titulo="ID do Comunicador" dados={c.ids.comunicador}/>
+      </div>
+      <div className="card" style={{padding:22,marginTop:16}}>
+        <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:14}}>Histórico de diagnósticos</div>
+        <div style={{display:'flex',flexDirection:'column',gap:8}}>
+          {[...c.historico].reverse().map((h,i)=>{const ff=faixa(h.score);return(
+            <div key={i} className="hoverline" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 14px',borderRadius:10,cursor:'pointer'}} onClick={()=>go('resultado',{id:c.id,nome:c.nome})}>
+              <div style={{display:'flex',alignItems:'center',gap:12}}><span style={{fontFamily:'Jost',fontWeight:700,fontSize:18,color:ff.cor}}>{h.score}</span><span style={{fontSize:13}}>Diagnóstico de {h.data}</span></div>
+              <div style={{display:'flex',gap:10,alignItems:'center'}}><span className="pill" style={{background:ff.cor+'22',color:ff.cor}}>{ff.nome}</span><button className="btn btn-ghost" style={{padding:'6px 10px'}}>{I.doc} PDF</button></div>
+            </div>
+          );})}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* CONTINUA PARTE 4 */
+</script>
+<script type="text/babel" data-presets="react" id="parte4">
+/* ============================== NOVO DIAGNÓSTICO (SSE simulado) ============================== */
+const ETAPAS = ['Conectando ao perfil…','Coletando dados do perfil…','Extraindo últimos 12 posts…','Analisando com o Método BASE…','Calculando Pontuação Basek…','Rodando o Radar…','Gerando plano de conteúdo…'];
+function NovoDiagnostico({route, go}){
+  const c=CLIENTES.find(x=>x.id===route.params.id)||CLIENTES[0];
+  const [rodando,setRodando]=useState(false); const [passo,setPasso]=useState(-1);
+  const [refs,setRefs]=useState(['@nutri.semneura','','']);
+  useEffect(()=>{
+    if(!rodando) return;
+    if(passo>=ETAPAS.length){ setTimeout(()=>go('resultado',{id:c.id,nome:c.nome}),500); return; }
+    const t=setTimeout(()=>setPasso(p=>p+1), passo<0?300:850);
+    return ()=>clearTimeout(t);
+  },[rodando,passo]);
+  return (
+    <div className="fade">
+      <Topbar titulo="Novo diagnóstico" sub={c.nome+' · '+c.perfil}
+        right={<button className="btn btn-ghost" onClick={()=>go('perfil',{id:c.id})}>{I.back} Voltar</button>}/>
+      <div className="card" style={{maxWidth:680,margin:'0 auto',padding:28}}>
+        {!rodando ? (<>
+          <div className="font-jost" style={{fontSize:18,fontWeight:600,marginBottom:6}}>Iniciar diagnóstico de {c.nome}</div>
+          <div style={{color:C.mist,fontSize:13,marginBottom:20}}>O sistema fará o scraping do perfil público e analisará pelo Método BASE.</div>
+          <div className="label" style={{marginBottom:8}}>Perfis de referência para o Radar (até 3)</div>
+          {refs.map((r,i)=>(<input key={i} value={r} onChange={e=>{const n=[...refs];n[i]=e.target.value;setRefs(n);}} placeholder={'@perfil_referencia_'+(i+1)} style={{marginBottom:8}}/>))}
+          <div style={{fontSize:12,color:C.mist,marginBottom:20,background:C.navy,border:'1px solid '+C.line,borderRadius:8,padding:'8px 12px'}}>📍 Perfis brasileiros são priorizados. Perfis gringos recebem validação cultural automática.</div>
+          <button className="btn btn-gold" style={{width:'100%',justifyContent:'center',padding:13}} onClick={()=>{setRodando(true);setPasso(-1);}}>{I.bolt} Iniciar diagnóstico</button>
+        </>) : (
+          <div>
+            <div className="font-jost" style={{fontSize:18,fontWeight:600,marginBottom:18}}>Processando {c.perfil}…</div>
+            {ETAPAS.map((e,i)=>{
+              const done=passo>i, atual=passo===i;
+              return <div key={i} style={{display:'flex',alignItems:'center',gap:12,padding:'9px 0',color:done?C.pearl:atual?C.gold:C.mist}}>
+                <span style={{width:20,display:'flex'}}>{done?<span style={{color:'#5BBF8A'}}>{I.check}</span>:atual?<span className="spin">{I.bolt}</span>:'○'}</span>
+                <span style={{fontSize:14}}>{e}</span>
+              </div>;
+            })}
+            {passo>=ETAPAS.length&&<div style={{color:'#5BBF8A',marginTop:10,fontSize:14}}>✓ Concluído. Abrindo resultado…</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ============================== RESULTADO (4 abas) ============================== */
+const DIAG_MODULOS = {
+  vitrine:{score:24,nota:'A bio comunica o serviço mas falta CTA claro e link estratégico. Destaques desorganizados confundem visitante novo.',acoes:['Reescrever bio com promessa + CTA','Reorganizar destaques por jornada','Padronizar capa dos destaques']},
+  base:{score:21,nota:'Excesso de Alcance e quase nenhuma Evidência. O perfil ensina muito mas não mostra que vende — visitante não sabe o que comprar.',acoes:['Subir frequência de Evidência','Criar 2 posts de prova social/semana','Equilibrar pilares conforme distribuição ideal']},
+  key:{score:13,nota:'Stories irregulares, sem rotina de Bastidor. Pouca interação (enquetes/caixinha) — perde relacionamento diário.',acoes:['Rotina mínima de 3 stories/dia','1 enquete ou caixinha por dia','Mostrar bastidor real 2x/semana']},
+  bussola:{score:9,nota:'Engajamento concentrado em curtidas, baixo salvamento e compartilhamento. Métrica de conversão não é acompanhada.',acoes:['Acompanhar salvamentos e DMs','Definir meta semanal por pilar']},
+  radar:{score:4,nota:'Não acompanha tendências do nicho. Formatos consolidados no BR estão sendo ignorados.',acoes:['Aplicar 1 formato consolidado/semana','Monitorar 3 referências BR']},
+};
+function Resultado({route, go}){
+  const nome=route.params.nome||'Studio Lumi';
+  const c=CLIENTES.find(x=>x.nome===nome)||CLIENTES.find(x=>x.id===route.params.id)||CLIENTES[0];
+  const [aba,setAba]=useState('diag');
+  const total=c.score;
+  const abas=[{k:'diag',n:'Diagnóstico',ico:I.chart},{k:'plano',n:'Plano de conteúdo',ico:I.doc},{k:'radar',n:'Radar',ico:I.radar},{k:'rel',n:'Relatório',ico:I.download}];
+  return (
+    <div className="fade">
+      <Topbar titulo={'Resultado · '+c.nome} sub={c.perfil+' · diagnóstico de 08/06/2026 · operadora Thaís'}
+        right={<button className="btn btn-ghost" onClick={()=>go('perfil',{id:c.id})}>{I.back} Perfil</button>}/>
+      <div style={{display:'flex',gap:6,marginBottom:18,borderBottom:'1px solid '+C.line}}>
+        {abas.map(a=>(<button key={a.k} onClick={()=>setAba(a.k)} className="btn" style={{background:'transparent',color:aba===a.k?C.gold:C.mist,borderRadius:0,borderBottom:aba===a.k?'2px solid '+C.gold:'2px solid transparent'}}>{a.ico} {a.n}</button>))}
+      </div>
+      {aba==='diag'&&<AbaDiag c={c} total={total}/>}
+      {aba==='plano'&&<AbaPlano c={c}/>}
+      {aba==='radar'&&<AbaRadar c={c}/>}
+      {aba==='rel'&&<AbaRelatorio c={c} total={total}/>}
+    </div>
+  );
+}
+function AbaDiag({c,total}){
+  const distAtual={B:2,A:6,S:2,E:1}, distIdeal= c.tipo==='Lojista'?{B:2,A:2,S:1,E:4}:{B:2,A:4,S:2,E:1};
+  return <div className="fade">
+    <div style={{display:'grid',gridTemplateColumns:'300px 1fr',gap:16}}>
+      <div className="card" style={{padding:22,textAlign:'center'}}>
+        <div className="label" style={{marginBottom:10}}>Pontuação Basek</div>
+        <ScoreDonut score={total}/>
+        <div style={{marginTop:12}}><span className="pill" style={{background:faixa(total).cor+'22',color:faixa(total).cor}}>{faixa(total).nome}</span></div>
+        <div style={{marginTop:12,display:'flex',justifyContent:'center',alignItems:'center',gap:6,color:C.mist,fontSize:13}}>vs. anterior: <Delta v={+6}/></div>
+      </div>
+      <div className="card" style={{padding:22}}>
+        <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:14}}>Diagnóstico por módulo</div>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          {MODULOS.map(m=>{const d=DIAG_MODULOS[m.key];const pct=Math.round((d.score/m.peso)*100);return(
+            <div key={m.key} className="card-2" style={{padding:14}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                <div style={{fontWeight:600,fontSize:14}}>{m.nome} <span style={{color:C.mist,fontWeight:400,fontSize:12}}>· peso {m.peso}%</span></div>
+                <span className="pill" style={{background:pct>=70?'#143226':pct>=40?'#322d14':'#33181c',color:pct>=70?'#5BBF8A':pct>=40?'#D6C24E':'#E0556B'}}>{d.score}/{m.peso}</span>
+              </div>
+              <div style={{height:6,background:C.navy,borderRadius:6,marginBottom:10}}><div style={{height:6,width:pct+'%',background:pct>=70?'#5BBF8A':pct>=40?C.gold:'#E0556B',borderRadius:6}}></div></div>
+              <div style={{fontSize:13,color:C.pearl,lineHeight:1.5,marginBottom:8}}>{d.nota}</div>
+              <div className="label" style={{marginBottom:4}}>Ações prioritárias</div>
+              <ul style={{margin:0,paddingLeft:18,fontSize:13,color:C.mist,lineHeight:1.6}}>{d.acoes.map((a,i)=><li key={i}>{a}</li>)}</ul>
+            </div>
+          );})}
+        </div>
+      </div>
+    </div>
+    <div className="card" style={{padding:22,marginTop:16}}>
+      <div style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:16,alignItems:'flex-start',marginBottom:16}}>
+        <div className="font-jost" style={{fontSize:16,fontWeight:600}}>Análise dos últimos 12 posts</div>
+        <PieDist atual={distAtual} ideal={distIdeal}/>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:10}}>
+        {POSTS_MOCK.map(p=>(
+          <div key={p.id}>
+            <Thumb i={p.id}/>
+            <div style={{marginTop:6}}><PilarBadge p={p.pilar}/></div>
+            <div style={{color:C.mist,fontSize:11,marginTop:4}}>♥ {p.curtidas} · 💬 {p.comentarios}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+function AbaPlano({c}){
+  const dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo','Segunda','Quarta'];
+  const dist = c.tipo==='Lojista' ? ['E','E','E','E','A','A','B','B','S'] : ['A','A','A','A','B','B','S','S','E'];
+  const formatos=['carrossel','reels','foto','reels','carrossel','reels','foto','carrossel','reels'];
+  const feed=dist.map((p,i)=>({dia:dias[i],pilar:p,formato:formatos[i],
+    ideia:'Ideia '+(i+1)+' alinhada ao nicho de '+c.nicho+' e à voz do comunicador',
+    gancho:'"'+['Você está fazendo isso errado e nem percebe','3 sinais de que está na hora de mudar','O que ninguém te conta sobre '+c.nicho,'Eu também já passei por isso'][i%4]+'"',
+    cta:['Comenta EU','Salva esse post','Chama no direct','Compartilha com quem precisa'][i%4],
+    hashtags:'#'+c.nicho.split(' ')[0]+' #conteudo #brasil #dicas #instagram'}));
+  const stories=['Enquete sobre a dor principal','Bastidor do atendimento','Vídeo falando: mito x verdade','Caixinha de perguntas','Prova social / depoimento','Bastidor pessoal','Recap da semana'];
+  return <div className="fade">
+    <div className="card" style={{padding:22,marginBottom:16}}>
+      <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:4}}>Grade semanal — 9 posts no feed</div>
+      <div style={{color:C.mist,fontSize:12,marginBottom:14}}>Distribuição {c.tipo==='Lojista'?'Lojista/E-commerce':'Prestador/Criador'} · gerado com os 3 IDs do cliente</div>
+      <div style={{display:'flex',flexDirection:'column',gap:10}}>
+        {feed.map((p,i)=>(
+          <div key={i} className="card-2" style={{padding:14,display:'grid',gridTemplateColumns:'90px 110px 1fr',gap:14,alignItems:'start'}}>
+            <div><div style={{fontWeight:600,fontSize:13}}>{p.dia}</div><div style={{color:C.mist,fontSize:11,textTransform:'capitalize'}}>{p.formato}</div></div>
+            <div><PilarBadge p={p.pilar}/></div>
+            <div>
+              <div style={{fontSize:13,marginBottom:4}}>{p.ideia}</div>
+              <div style={{fontSize:12,color:C.mist}}><b style={{color:C.pearl}}>Gancho:</b> {p.gancho}</div>
+              <div style={{fontSize:12,color:C.mist}}><b style={{color:C.pearl}}>CTA:</b> {p.cta} · <span style={{color:C.pico}}>{p.hashtags}</span></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="card" style={{padding:22}}>
+      <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:14}}>Plano Key — Stories (7 dias)</div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:10}}>
+        {stories.map((s,i)=>(
+          <div key={i} className="card-2" style={{padding:12}}>
+            <div className="label" style={{marginBottom:6}}>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]}</div>
+            <PilarBadge p={['B','A','S','B','E','B','A'][i]} mini/>
+            <div style={{fontSize:12,marginTop:8,lineHeight:1.4}}>{s}</div>
+            <div style={{color:C.mist,fontSize:11,marginTop:6}}>⏰ {['9h','12h','18h','9h','19h','11h','17h'][i]}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>;
+}
+function AbaRadar({c}){
+  return <div className="fade">
+    <div className="card" style={{padding:18,marginBottom:16,borderLeft:'3px solid '+C.gold}}>
+      <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:4}}>📍 Radar — foco no mercado brasileiro</div>
+      <div style={{color:C.mist,fontSize:13,lineHeight:1.5}}>Cada referência é dissecada por formato e validada culturalmente para o Brasil antes de virar roteiro adaptado aos 3 IDs de {c.nome}.</div>
+    </div>
+    {RADAR_MOCK.map((r,i)=>(<RadarCard key={i} r={r} c={c}/>))}
+    <div className="card" style={{padding:22,marginTop:4}}>
+      <div className="font-jost" style={{fontSize:16,fontWeight:600,marginBottom:14}}>Padrões do nicho esta semana (foco BR)</div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:12}}>
+        <div className="card-2" style={{padding:14}}><StatusBR status="consolidado"/><ul style={{margin:'10px 0 0',paddingLeft:16,fontSize:13,lineHeight:1.6}}><li>Listas com gancho de erro → salvamento alto</li><li>Storytelling vulnerável → conexão e comentário</li></ul></div>
+        <div className="card-2" style={{padding:14}}><StatusBR status="chegando"/><ul style={{margin:'10px 0 0',paddingLeft:16,fontSize:13,lineHeight:1.6}}><li>"Pare de fazer isso" → adaptar com calor e exemplo local</li></ul></div>
+        <div className="card-2" style={{padding:14}}><StatusBR status="gringo"/><ul style={{margin:'10px 0 0',paddingLeft:16,fontSize:13,lineHeight:1.6}}><li>CTA "follow for more" → não converte no BR, troque por DM</li></ul></div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginTop:14,fontSize:13,color:C.mist}}>
+        <div><b style={{color:C.pearl}}>Duração que mais performa:</b> 15–30s</div>
+        <div><b style={{color:C.pearl}}>Abertura recorrente:</b> texto na tela + gancho de erro</div>
+        <div><b style={{color:C.pearl}}>Áudio:</b> trending nacional supera original no nicho</div>
+        <div><b style={{color:C.pearl}}>Melhor horário BR:</b> 12h e 19h–21h</div>
+        <div><b style={{color:C.pearl}}>Tom predominante:</b> direto + acolhedor</div>
+        <div><b style={{color:C.pearl}}>BR x gringo:</b> brasileiros usam mais história pessoal</div>
+      </div>
+    </div>
+  </div>;
+}
+function RadarCard({r,c}){
+  const flag = r.pais==='BR'?'🇧🇷':'🌎';
+  const fmt=[['Estrutura',r.estrutura],['Duração',r.duracao],['Abertura',r.abertura],['Legenda na tela',r.legendaTela?'sim':'não'],['Ritmo de corte',r.corte],['Áudio',r.audio],['Tom',r.tom],['CTA final',r.cta]];
+  return <div className="card" style={{padding:20,marginBottom:14}}>
+    <div style={{display:'grid',gridTemplateColumns:'150px 1fr',gap:18}}>
+      <div>
+        <Thumb i={r.perfil.length} h={150}/>
+        <div style={{fontWeight:600,fontSize:13,marginTop:8}}>{r.perfil} {flag}</div>
+        <div style={{color:C.mist,fontSize:12,marginTop:4}}>♥ {r.curtidas.toLocaleString('pt-BR')}<br/>💬 {r.comentarios} · eng. {r.eng}</div>
+        <div style={{marginTop:8}}><PilarBadge p={r.pilar}/></div>
+      </div>
+      <div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+          <div className="font-jost" style={{fontSize:15,fontWeight:600}}>Dissecação de formato</div>
+          <StatusBR status={r.status}/>
+        </div>
+        <div style={{background:C.navy,border:'1px solid '+C.line,borderRadius:8,padding:'8px 12px',margin:'8px 0',fontSize:13}}>
+          <span className="label">Gancho 0–3s</span><div style={{marginTop:2}}>{r.gancho}</div>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'4px 18px',fontSize:12.5}}>
+          {fmt.map(([k,v])=>(<div key={k} style={{display:'flex',justifyContent:'space-between',borderBottom:'1px solid '+C.line,padding:'4px 0'}}><span style={{color:C.mist}}>{k}</span><span style={{textTransform:'capitalize',textAlign:'right'}}>{v}</span></div>))}
+        </div>
+        <div style={{fontSize:13,color:C.mist,marginTop:8,lineHeight:1.5}}><b style={{color:C.pearl}}>Por que funcionou:</b> {r.porque}</div>
+      </div>
+    </div>
+    {/* Validação Brasil */}
+    <div style={{background:C.navy,border:'1px solid '+C.line,borderRadius:10,padding:14,marginTop:14}}>
+      <div className="label" style={{marginBottom:8}}>📍 Validação Brasil</div>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px 18px',fontSize:13,lineHeight:1.5}}>
+        <div><b style={{color:C.pearl}}>Por que funciona aqui:</b> {r.porqueBR}</div>
+        <div><b style={{color:C.pearl}}>Risco cultural:</b> {r.risco}</div>
+        <div><b style={{color:C.pearl}}>Referência BR equivalente:</b> {r.refBR}</div>
+        <div><b style={{color:C.pearl}}>O que adaptar:</b> {r.adaptar}</div>
+      </div>
+    </div>
+    {/* Roteiro */}
+    <div style={{background:'#0a1521',border:'1px solid '+C.line,borderRadius:10,padding:16,marginTop:14,fontFamily:'Inter'}}>
+      <div style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:8,marginBottom:10}}>
+        <div className="font-jost" style={{fontSize:15,fontWeight:600,color:C.gold}}>🎬 Roteiro — {c.nome}</div>
+        <div style={{fontSize:12,color:C.mist}}>Baseado em {r.perfil} {flag} · {r.estrutura} · {r.duracao} · Pilar {r.pilar}</div>
+      </div>
+      {[['0–3s · GANCHO','Abertura no estilo do comunicador, sobre a dor central do consumidor — em português brasileiro natural, sem tradução literal.'],
+        ['3–15s · DESENVOLVIMENTO','Usa o vocabulário e a forma de ensinar do ID do Comunicador, com exemplos do dia a dia do público de '+c.nicho+'.'],
+        ['15–25s · ENTREGA','Conecta com a transformação prometida no ID do Produto, no ritmo da audiência brasileira.'],
+        ['25–30s · CTA','Chamada direta e natural — sem exagero de "CLICA AGORA". Ex.: "me chama no direct que eu te mostro".']].map(([t,d],i)=>(
+        <div key={i} style={{display:'flex',gap:12,padding:'7px 0',borderBottom:i<3?'1px dashed '+C.line:'none'}}>
+          <div style={{minWidth:140,color:C.gold,fontSize:12,fontWeight:600}}>{t}</div>
+          <div style={{fontSize:13,color:C.pearl,lineHeight:1.5}}>{d}</div>
+        </div>
+      ))}
+      <div style={{marginTop:10,fontSize:12.5,color:C.mist}}><b style={{color:C.pearl}}>Legenda:</b> no estilo do perfil, português brasileiro, tom direto e acolhedor. <b style={{color:C.pearl}}>Hashtags:</b> <span style={{color:C.pico}}>#{c.nicho.split(' ')[0]} #conteudobr #dicas</span></div>
+      <div style={{marginTop:6,fontSize:12.5,color:C.mist}}><b style={{color:C.pearl}}>Gravação:</b> luz natural, fala próxima da câmera; evitar parecer "conteúdo gringo dublado".</div>
+    </div>
+  </div>;
+}
+function AbaRelatorio({c,total}){
+  const partes=['Capa — logo, cliente, @perfil, data','Resumo executivo — pontuação + 5 achados','Diagnóstico por módulo','Análise dos 12 posts por pilar BASE','Plano de conteúdo (feed + stories)','Radar — top referências + roteiros','Padrões do nicho desta semana','Próximos passos por impacto'];
+  return <div className="fade">
+    <div style={{display:'grid',gridTemplateColumns:'1fr 360px',gap:16}}>
+      <div className="card" style={{padding:0,overflow:'hidden'}}>
+        {/* prévia capa */}
+        <div style={{background:'linear-gradient(160deg,#0C1A2B,#13263B)',padding:'46px 36px',borderBottom:'1px solid '+C.line}}>
+          <Logo size={26}/>
+          <div className="font-jost" style={{fontSize:30,fontWeight:700,marginTop:30}}>{c.nome}</div>
+          <div style={{color:C.mist,marginTop:4}}>{c.perfil} · Diagnóstico de 08/06/2026</div>
+          <div style={{marginTop:24,display:'flex',alignItems:'center',gap:16}}>
+            <div style={{fontFamily:'Jost',fontSize:54,fontWeight:700,color:faixa(total).cor}}>{total}<span style={{fontSize:20,color:C.mist}}>/100</span></div>
+            <span className="pill" style={{background:faixa(total).cor+'22',color:faixa(total).cor}}>{faixa(total).nome}</span>
+          </div>
+        </div>
+        <div style={{padding:'24px 36px'}}>
+          <div className="label" style={{marginBottom:10}}>Resumo executivo · 5 principais achados</div>
+          <ul style={{margin:0,paddingLeft:18,fontSize:14,lineHeight:1.8,color:C.pearl}}>
+            <li>Perfil ensina muito (Alcance) mas quase não mostra que vende (Evidência baixa).</li>
+            <li>Bio sem CTA claro reduz conversão de visitante novo.</li>
+            <li>Stories irregulares enfraquecem o relacionamento diário (pilar Bastidor).</li>
+            <li>Engajamento concentrado em curtidas — falta salvamento e compartilhamento.</li>
+            <li>Formatos já consolidados no BR estão sendo ignorados (oportunidade imediata).</li>
+          </ul>
+          <div style={{marginTop:20}} className="label">Conteúdo do relatório</div>
+          <div style={{display:'flex',flexDirection:'column',gap:6,marginTop:8}}>
+            {partes.map((p,i)=>(<div key={i} style={{display:'flex',gap:10,fontSize:13,color:C.mist}}><span style={{color:C.gold}}>{i+1}.</span>{p}</div>))}
+          </div>
+          <div style={{marginTop:24,paddingTop:14,borderTop:'1px solid '+C.line,color:C.mist,fontSize:11,textAlign:'center'}}>Gerado pelo Método BASE — Basek | basek.com.br</div>
+        </div>
+      </div>
+      <div>
+        <div className="card" style={{padding:22,position:'sticky',top:20}}>
+          <div className="font-jost" style={{fontSize:17,fontWeight:600,marginBottom:6}}>Relatório completo</div>
+          <div style={{color:C.mist,fontSize:13,lineHeight:1.5,marginBottom:18}}>Exporte o PDF para enviar ao cliente. Inclui diagnóstico, plano, radar e próximos passos.</div>
+          <button className="btn btn-gold" style={{width:'100%',justifyContent:'center',padding:13}} onClick={()=>alert('Protótipo: aqui o backend geraria o PDF completo do relatório.')}>{I.download} Baixar relatório em PDF</button>
+          <div style={{marginTop:12,fontSize:11,color:C.mist,textAlign:'center'}}>≈ 14 páginas · formato A4</div>
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
+/* ============================== HISTÓRICO GERAL ============================== */
+function Historico({go}){
+  const linhas=[];
+  CLIENTES.forEach(c=>c.historico.forEach((h,i)=>{linhas.push({cliente:c.nome,perfil:c.perfil,id:c.id,data:h.data,score:h.score,op:['Thaís','Rafa','Léo'][(i)%3],seg:c.segmento});}));
+  linhas.sort((a,b)=>b.score-a.score);
+  const [cli,setCli]=useState(''); const [op,setOp]=useState(''); const [fx,setFx]=useState('');
+  let f=linhas;
+  if(cli) f=f.filter(l=>l.cliente===cli);
+  if(op) f=f.filter(l=>l.op===op);
+  if(fx) f=f.filter(l=>faixa(l.score).nome===fx);
+  return (
+    <div className="fade">
+      <Topbar titulo="Histórico geral" sub={linhas.length+' diagnósticos · todos os clientes e operadores'}
+        right={<button className="btn btn-ghost" onClick={()=>alert('Protótipo: exportaria CSV com os diagnósticos filtrados.')}>{I.download} Exportar CSV</button>}/>
+      <div className="card" style={{padding:14,marginBottom:16,display:'flex',gap:10,flexWrap:'wrap'}}>
+        <select value={cli} onChange={e=>setCli(e.target.value)} style={{width:200}}><option value="">Todos os clientes</option>{CLIENTES.map(c=><option key={c.id}>{c.nome}</option>)}</select>
+        <select value={op} onChange={e=>setOp(e.target.value)} style={{width:160}}><option value="">Todos operadores</option>{['Thaís','Rafa','Léo'].map(o=><option key={o}>{o}</option>)}</select>
+        <select value={fx} onChange={e=>setFx(e.target.value)} style={{width:210}}><option value="">Todas as faixas</option>{['Perfil crítico','Perfil em desenvolvimento','Perfil intermediário','Perfil avançado','Alta performance'].map(s=><option key={s}>{s}</option>)}</select>
+      </div>
+      <div className="card" style={{overflow:'hidden'}}>
+        <div style={{display:'grid',gridTemplateColumns:'2fr 1.2fr 1fr 1fr 1fr 0.8fr',padding:'12px 18px',borderBottom:'1px solid '+C.line}} className="label">
+          <div>Cliente</div><div>Segmento</div><div>Data</div><div>Operador</div><div>Score</div><div></div>
+        </div>
+        {f.slice(0,40).map((l,i)=>{const ff=faixa(l.score);return(
+          <div key={i} className="hoverline" style={{display:'grid',gridTemplateColumns:'2fr 1.2fr 1fr 1fr 1fr 0.8fr',padding:'11px 18px',borderBottom:'1px solid '+C.line,alignItems:'center'}}>
+            <div><div style={{fontWeight:600,fontSize:14}}>{l.cliente}</div><div style={{color:C.mist,fontSize:12}}>{l.perfil}</div></div>
+            <div style={{fontSize:13}}>{l.seg}</div>
+            <div style={{fontSize:13,color:C.mist}}>{l.data}</div>
+            <div style={{fontSize:13}}>{l.op}</div>
+            <div><span style={{fontFamily:'Jost',fontWeight:700,fontSize:16,color:ff.cor}}>{l.score}</span></div>
+            <div><button className="btn btn-ghost" style={{padding:'6px 10px'}} onClick={()=>go('resultado',{id:l.id,nome:l.cliente})}>Ver</button></div>
+          </div>
+        );})}
+      </div>
+    </div>
+  );
+}
+
+/* ============================== APP / ROUTER ============================== */
+function App(){
+  const [logado,setLogado]=useState(false);
+  const [route,setRoute]=useState({name:'dashboard',params:{}});
+  const go=(name,params={})=>{setRoute({name,params});window.scrollTo(0,0);};
+  if(!logado) return <Login onLogin={()=>setLogado(true)}/>;
+  const goNav=(k)=>go(k);
+  return (
+    <div style={{display:'flex',minHeight:'100vh'}}>
+      <Sidebar route={route} go={goNav} onLogout={()=>setLogado(false)}/>
+      <main style={{flex:1,padding:'28px 32px',maxWidth:1280,margin:'0 auto',width:'100%'}}>
+        {route.name==='dashboard'&&<Dashboard go={go}/>}
+        {route.name==='clientes'&&<Clientes go={go}/>}
+        {route.name==='novo-cliente'&&<NovoCliente go={go}/>}
+        {route.name==='perfil'&&<PerfilCliente route={route} go={go}/>}
+        {route.name==='novo-diagnostico'&&<NovoDiagnostico route={route} go={go}/>}
+        {route.name==='resultado'&&<Resultado route={route} go={go}/>}
+        {route.name==='historico'&&<Historico go={go}/>}
+      </main>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
